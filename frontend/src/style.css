@@ -1,0 +1,162 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f2f5f3;
+  color: #152f30;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 1020px;
+  margin: auto;
+  padding: 20px;
+}
+header,
+.line,
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+header {
+  padding-bottom: 20px;
+  border-bottom: 1px solid #cfdad7;
+}
+i {
+  background: #cbfa63;
+  color: #183937;
+  font-style: normal;
+  border-radius: 10px;
+  padding: 5px 9px;
+}
+nav {
+  justify-content: flex-start;
+  margin: 16px 0;
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+section {
+  background: white;
+  padding: clamp(16px, 3vw, 28px);
+  border-radius: 20px;
+  margin: 8px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.login {
+  max-width: 430px;
+  margin: 10vh auto;
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -0.04em;
+  margin: 10px 0;
+}
+h1 {
+  font-size: clamp(28px, 5vw, 42px);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 12px;
+}
+button,
+input,
+select {
+  font: inherit;
+  border: 1px solid #d3dfda;
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: white;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  margin: 3px 4px 3px 0;
+}
+button:hover {
+  border-color: #388577;
+}
+button:disabled {
+  opacity: 0.6;
+}
+.primary,
+.dark {
+  background: #103d39;
+  color: #dcff92;
+  border-color: #103d39;
+}
+form {
+  display: grid;
+  gap: 15px;
+  margin: 18px 0;
+}
+label,
+small {
+  font-size: 13px;
+  font-weight: 650;
+}
+input,
+select,
+progress {
+  width: 100%;
+  display: block;
+  margin-top: 5px;
+  min-width: 0;
+}
+progress {
+  accent-color: #198476;
+  height: 10px;
+  margin-bottom: 15px;
+}
+article {
+  padding: 18px 0;
+  border-top: 1px solid #e1e9e6;
+  margin-top: 12px;
+}
+p {
+  font-size: 14px;
+  color: #516b67;
+}
+aside {
+  background: #fff1d9;
+  padding: 12px;
+  border-radius: 10px;
+  margin: 10px 0;
+}
+.PENDING {
+  color: #986300;
+}
+.APPROVED {
+  color: #087456;
+}
+.REJECTED {
+  color: #ae3434;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #092121e8;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+img {
+  max-width: 95vw;
+  max-height: 82vh;
+  object-fit: contain;
+}

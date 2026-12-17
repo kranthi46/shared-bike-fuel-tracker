@@ -1,0 +1,12 @@
+.env*
+!.env.example
+*.local.ps1
+*serviceAccount*.json
+*firebase-adminsdk*.json
+node_modules/
+target/
+dist/
+.idea/
+.settings/
+.project
+.classpath
