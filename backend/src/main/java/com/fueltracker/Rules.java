@@ -37,4 +37,23 @@ class Rules {
         .mapToLong(r -> ((Number) r.get("paise")).longValue())
         .sum();
   }
+
+  static boolean current(Map<String, Object> row) {
+    return row != null && !row.containsKey("archivedAt");
+  }
+
+  static void validateClear(
+      String confirmation, Map<String, String> expected, List<Map<String, Object>> rows) {
+    check("CLEAR".equals(confirmation), "Type CLEAR to confirm");
+    check(!rows.isEmpty(), "Dashboard is already empty");
+    check(
+        expected != null
+            && expected.size() == rows.size()
+            && rows.stream()
+                .allMatch(
+                    r ->
+                        (r.get("status") + "-" + r.get("approvedCount"))
+                            .equals(expected.get(r.get("expenseId")))),
+        "Expenses changed. Refresh and review before clearing.");
+  }
 }

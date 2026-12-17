@@ -59,4 +59,28 @@ class RulesTest {
                 Map.of("status", "REJECTED", "paise", 200),
                 Map.of("status", "PENDING", "paise", 300))));
   }
+
+  @Test
+  void legacyAndNewExpensesSurviveUntilArchived() {
+    var old = Map.<String, Object>of("paise", 500, "status", "APPROVED", "archivedAt", "yesterday");
+    var fresh = Map.<String, Object>of("paise", 200, "status", "APPROVED");
+    assertFalse(current(old));
+    assertTrue(current(fresh));
+    assertEquals(200, confirmed(List.of(old, fresh).stream().filter(Rules::current).toList()));
+  }
+
+  @Test
+  void protectReset() {
+    var rows =
+        List.of(
+            Map.<String, Object>of("expenseId", "abc", "status", "PENDING", "approvedCount", 1L));
+    var expected = Map.of("abc", "PENDING-1");
+    validateClear("CLEAR", expected, rows);
+    assertThrows(IllegalArgumentException.class, () -> validateClear("", expected, rows));
+    assertThrows(IllegalArgumentException.class, () -> validateClear("CLEAR", expected, List.of()));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> validateClear("CLEAR", Map.of("abc", "PENDING-0"), rows));
+    assertThrows(IllegalArgumentException.class, () -> validateClear("CLEAR", Map.of(), rows));
+  }
 }

@@ -345,6 +345,7 @@ public class Fuel {
               var e = read(tx, "expenses/" + id(key));
               var v = read(tx, "expense_approvals/" + key + "_" + uid);
               check(e.exists() && v.exists(), "No review assigned");
+              check(current(e.getData()), "Archived expense. Refresh your dashboard.");
               String payer = e.getString("submittedBy");
               int count = e.getLong("approvedCount").intValue();
               String state =
@@ -406,7 +407,36 @@ public class Fuel {
   }
 
   List<Map<String, Object>> list(Query query) throws Exception {
-    return query.get().get().getDocuments().stream().<Map<String,Object>>map(d -> new HashMap<>(d.getData())).toList();
+    return query.get().get().getDocuments().stream()
+        .<Map<String, Object>>map(d -> new HashMap<>(d.getData()))
+        .toList();
+  }
+
+  record ClearRequest(String confirmation, Map<String, String> expected) {}
+
+  @PostMapping("/admin/dashboard/clear")
+  void clearDashboard(
+      @RequestHeader("Authorization") String header, @RequestBody ClearRequest request)
+      throws Exception {
+    String uid = token(header).getUid();
+    db.runTransaction(
+            tx -> {
+              active(tx, uid, true);
+              var docs =
+                  tx.get(db.collection("expenses")).get().getDocuments().stream()
+                      .filter(d -> current(d.getData()))
+                      .toList();
+              validateClear(
+                  request.confirmation(),
+                  request.expected(),
+                  docs.stream().map(d -> d.getData()).toList());
+              String stamp = now();
+              for (var doc : docs)
+                tx.update(doc.getReference(), "archivedAt", stamp, "archivedBy", uid);
+              audit(tx, uid, "CLEAR_DASHBOARD", stamp);
+              return true;
+            })
+        .get();
   }
 
   List<Map<String, Object>> expenses() throws Exception {
@@ -440,7 +470,11 @@ public class Fuel {
     if (!uid.equals(admin)) people.forEach(p -> p.remove("email"));
     if (path.endsWith("/members"))
       return people.stream().filter(p -> "ACTIVE".equals(p.get("status"))).toList();
-    var rows = expenses();
+    var allRows = expenses();
+    var archived = allRows.stream().filter(r -> !current(r)).toList();
+    var archivedIds = new HashSet<Object>();
+    archived.forEach(r -> archivedIds.add(r.get("expenseId")));
+    var rows = allRows.stream().filter(Rules::current).toList();
     if (path.endsWith("/pending"))
       return rows.stream().filter(r -> "PENDING".equals(r.get("status"))).toList();
     if (key != null)
@@ -460,7 +494,10 @@ public class Fuel {
         litres += ((Number) r.get("litres")).doubleValue();
       }
     if (path.endsWith("/contributions")) return paid;
-    var notes = list(db.collection("notifications").whereEqualTo("userId", uid));
+    var notes =
+        list(db.collection("notifications").whereEqualTo("userId", uid)).stream()
+            .filter(n -> !archivedIds.contains(n.get("target")))
+            .toList();
     if (path.endsWith("/notifications")) return notes;
     return fields(
         "people",
@@ -475,6 +512,8 @@ public class Fuel {
         confirmed(rows),
         "litres",
         litres,
+        "archived",
+        archived,
         "votes",
         list(db.collection("expense_approvals")),
         "notes",
@@ -494,6 +533,11 @@ public class Fuel {
             .getDocuments()) {
       long tries = n.getLong("attempts") + 1;
       try {
+        var target = read(null, "expenses/" + n.getString("target"));
+        if (target.exists() && !current(target.getData())) {
+          n.getReference().update("mail", "CANCELLED").get();
+          continue;
+        }
         services.send(
             read(null, "users/" + n.getString("userId")).getString("email"),
             n.getString("message"));

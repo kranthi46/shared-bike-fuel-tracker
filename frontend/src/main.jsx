@@ -222,6 +222,23 @@ function Dashboard({ data, me, run, refresh, message }) {
         { reason },
       );
   }
+  function clearDashboard() {
+    const confirmation = window.prompt(
+      "Clear the dashboard for everyone? All " +
+        rows.length +
+        " expenses will move to Archive, including pending and rejected entries. Pending reviews will close. Members, bike settings and receipts stay saved. Type CLEAR to confirm.",
+    );
+    if (confirmation !== "CLEAR") return;
+    const expected = Object.fromEntries(
+      rows.map((e) => [e.expenseId, e.status + "-" + e.approvedCount]),
+    );
+    change("/admin/dashboard/clear", "POST", { confirmation, expected }, () => {
+      search("");
+      period("");
+      filter("");
+      go("Overview");
+    });
+  }
   function card(e) {
     const url = "/expenses/" + e.expenseId,
       decisions = votes.filter((v) => v.expenseId === e.expenseId);
@@ -231,7 +248,11 @@ function Dashboard({ data, me, run, refresh, message }) {
           <b>
             {name(e.submittedBy)} · {money(e.paise)}
           </b>
-          <small className={e.status}>{e.status}</small>
+          <small className={e.status}>
+            {e.archivedAt && e.status === "PENDING"
+              ? "CLOSED · WAS PENDING"
+              : e.status}
+          </small>
         </div>
         <p>
           {e.date} · {e.station || "Fuel purchase"}{" "}
@@ -253,7 +274,8 @@ function Dashboard({ data, me, run, refresh, message }) {
         >
           View receipt
         </button>
-        {e.status === "PENDING" &&
+        {!e.archivedAt &&
+          e.status === "PENDING" &&
           decisions.some(
             (v) => v.approverId === me.userId && v.status === "PENDING",
           ) && (
@@ -290,6 +312,7 @@ function Dashboard({ data, me, run, refresh, message }) {
           "History",
           "Add fuel",
           "Inbox",
+          ...(data.archived?.length ? ["Archive"] : []),
           ...(admin ? ["Admin"] : []),
         ].map((p) => (
           <button
@@ -312,7 +335,11 @@ function Dashboard({ data, me, run, refresh, message }) {
             <section>
               <small>YOUR CONTRIBUTION</small>
               <h2>{money(paid[me.userId])}</h2>Next turn ·{" "}
-              {bike.rule === "LOWEST" ? next?.name : "Off"}
+              {bike.rule === "LOWEST"
+                ? data.total
+                  ? next?.name
+                  : "No confirmed expenses"
+                : "Off"}
             </section>
           </div>
           <nav>
@@ -363,8 +390,37 @@ function Dashboard({ data, me, run, refresh, message }) {
           </div>
         </>
       )}
+      {page === "Archive" && (
+        <section>
+          <h2>Archived expenses</h2>
+          <p>Read only · Excluded from current totals</p>
+          {data.archived.map((e) => (
+            <div key={e.expenseId}>
+              <small>Archived {new Date(e.archivedAt).toLocaleString()}</small>
+              {card(e)}
+            </div>
+          ))}
+        </section>
+      )}
       {page === "Admin" && admin && (
         <>
+          {Array.isArray(data.archived) && (
+            <section>
+              <h2>Clear dashboard</h2>
+              <p>
+                Move all {rows.length} expenses ({money(data.total)} confirmed)
+                to the shared archive. Everyone starts at ₹0 and pending reviews
+                close. Members, bike settings and receipts stay saved.
+              </p>
+              <button
+                disabled={!rows.length}
+                style={{ background: "#932e24", color: "white" }}
+                onClick={clearDashboard}
+              >
+                Clear Dashboard
+              </button>
+            </section>
+          )}
           <section>
             <h2>Membership</h2>
             {people.length} accounts · {active.length} active ·{" "}
