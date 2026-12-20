@@ -1,3 +1,6 @@
+import MonthlyInsights from "./MonthlyInsights";
+import UpiReceipt from "./UpiReceipt";
+import FuelChat from "./FuelChat";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { initializeApp } from "firebase/app";
@@ -18,7 +21,7 @@ const auth = getAuth(
     projectId: env.VITE_FIREBASE_PROJECT,
   }),
 );
-async function api(path, method = "GET", body) {
+async function api(path, method = "GET", body, signal) {
   const headers = {
     Authorization: "Bearer " + (await auth.currentUser.getIdToken()),
   };
@@ -31,6 +34,7 @@ async function api(path, method = "GET", body) {
     headers,
     body,
     cache: "no-store",
+    signal,
   });
   if (!res.ok)
     throw Error(
@@ -179,6 +183,7 @@ function App() {
           me && <section>Membership · {me.status}</section>
         )}
       </fieldset>
+      {user && me?.status === "ACTIVE" && data && <FuelChat key={user.uid} api={api} />}
     </main>
   );
 }
@@ -388,6 +393,9 @@ function Dashboard({ data, me, run, refresh, message }) {
                 ))}
             </section>
           </div>
+          {page === "Overview" && (
+            <MonthlyInsights {...{api, rows, people, next, bike}} />
+          )}
         </>
       )}
       {page === "Archive" && (
@@ -502,15 +510,7 @@ function Dashboard({ data, me, run, refresh, message }) {
                 required
               />
             </label>
-            <label>
-              Receipt * · JPEG or PNG, up to 5 MB
-              <input
-                type="file"
-                accept="image/jpeg,image/png"
-                name="receipt"
-                required
-              />
-            </label>
+            <UpiReceipt />
             <label>
               Litres
               <input name="litres" type="number" step=".001" min=".001" />

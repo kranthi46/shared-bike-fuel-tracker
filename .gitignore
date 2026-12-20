@@ -10,3 +10,13 @@ dist/
 .settings/
 .project
 .classpath
+
+node_modules/
+dist/
+target/
+.env
+.env.local
+start.local.ps1
+fuel.json
+serviceAccountKey.json
+frontend/public/upi-ocr/

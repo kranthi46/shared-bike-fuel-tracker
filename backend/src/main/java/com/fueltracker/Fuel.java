@@ -307,6 +307,46 @@ public class Fuel {
     check(
         db.collection("users").whereEqualTo("status", "ACTIVE").limit(2).get().get().size() > 1,
         "Add another active member first");
+    var print = ReceiptService.fingerprint(Services.normalize(receipt));
+    var index = ref("receiptFingerprints/" + print.digest());
+    // Reserve before uploading. An interrupted request cannot lock an image permanently.
+    db.runTransaction(tx -> {
+      var previous = tx.get(index).get();
+      if (previous.exists()) {
+        String oldId = previous.getString("expenseId");
+        var old = read(tx, "expenses/" + id(oldId));
+        if (old.exists()) {
+          check(ReceiptService.reusable(old.getString("status"), !current(old.getData())),
+              "This receipt is already pending or approved. Check History or Archive.");
+        } else {
+          Long until = previous.getLong("leaseUntil");
+          check(until != null && until < System.currentTimeMillis(),
+              "This receipt is being submitted. Check History or retry in a few minutes.");
+        }
+      }
+      tx.set(index, fields("expenseId", key, "leaseUntil", System.currentTimeMillis()+300000L));
+      return true;
+    }).get();
+
+    // Same amount and date narrow the comparison. Similarity is never proof of reuse.
+    boolean possibleDuplicate = false;
+    var candidates = db.collection("receiptFingerprints")
+        .whereEqualTo("paise", row.get("paise")).get().get().getDocuments();
+    for (var candidate : candidates) {
+      Long visual = candidate.getLong("visual");
+      if (visual == null || !row.get("date").equals(candidate.getString("date"))
+          || !ReceiptService.similar(print.visual(), visual)) continue;
+      var original = read(null, "expenses/" + id(candidate.getString("expenseId")));
+      if (original.exists() && !ReceiptService.reusable(original.getString("status"), !current(original.getData()))) {
+        possibleDuplicate = true;
+        break;
+      }
+    }
+    final String reviewNotice = possibleDuplicate
+        ? "Possible duplicate fuel receipt. Compare the UPI transaction reference with earlier entries for "
+            + row.get("date") + " before approving."
+        : "New fuel receipt awaiting your approval";
+    row.put("possibleDuplicate", possibleDuplicate);
     row.put("image", services.upload(receipt, key));
     return db.runTransaction(
             tx -> {
@@ -316,12 +356,16 @@ public class Fuel {
                       .getDocuments();
               var required = reviewers(users.stream().map(u -> u.getId()).toList(), uid);
               row.put("requiredApproverIds", required);
+              check(key.equals(tx.get(index).get().getString("expenseId")),
+                  "Receipt submission expired. Refresh and check History.");
+              tx.set(index, fields("expenseId", key, "paise", row.get("paise"),
+                  "date", row.get("date"), "visual", print.visual()));
               tx.create(doc, row);
               for (String reviewer : required) {
                 tx.create(
                     ref("expense_approvals/" + key + "_" + reviewer),
                     fields("expenseId", key, "approverId", reviewer, "status", "PENDING"));
-                notifyUser(tx, reviewer, "New fuel receipt awaiting your approval", key);
+                notifyUser(tx, reviewer, reviewNotice, key);
               }
               notifyUser(tx, uid, "Fuel expense submitted", key);
               audit(tx, uid, "SUBMIT", key);
